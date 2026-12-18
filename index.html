@@ -61,12 +61,14 @@
   .sound:hover{box-shadow:0 0 22px rgba(255,255,255,.18)}
   .sound .bars{display:flex;align-items:flex-end;gap:3px;height:16px}
   .sound .bars i{display:block;width:3px;height:4px;background:#f4efe6;border-radius:2px;opacity:.55}
+  .sound.on{animation:blink 1.4s ease-in-out infinite}
+  @keyframes blink{0%,100%{box-shadow:0 0 0 rgba(255,255,255,0);border-color:rgba(255,255,255,.14)}50%{box-shadow:0 0 26px rgba(255,255,255,.45);border-color:rgba(255,255,255,.7)}}
   .sound.on .bars i{opacity:1;animation:eq 1s ease-in-out infinite}
   .sound.on .bars i:nth-child(2){animation-delay:.2s}
   .sound.on .bars i:nth-child(3){animation-delay:.4s}
   .sound.on .bars i:nth-child(4){animation-delay:.1s}
   @keyframes eq{0%,100%{height:4px}50%{height:16px}}
-  @media (prefers-reduced-motion:reduce){.sound.on .bars i{animation:none;height:12px}}
+  @media (prefers-reduced-motion:reduce){.sound.on .bars i{animation:none;height:12px}.sound.on{animation:none;border-color:rgba(255,255,255,.7)}}
 </style>
 </head>
 <body>
@@ -84,7 +86,7 @@
 <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Turn music on">
   <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="soundLabel">Music off</span>
 </button>
-<audio id="bgm" src="next-room.mp3" loop preload="none"></audio>
+<audio id="bgm" src="next-room.mp3" loop preload="auto"></audio>
 <script>
   // Wide layout only when the sign-up card fits on the wall beside the poster.
   function layout(){
@@ -94,32 +96,48 @@
   addEventListener('resize', layout); layout();
 
 
-  // Music toggle: fades the next-room mix in and out.
+  // Music: on by default. Browsers only allow sound after a visitor interacts,
+  // so if autoplay is blocked, it starts on the first tap, click or key press anywhere.
   const bgm = document.getElementById('bgm'), sb = document.getElementById('sound'), sl = document.getElementById('soundLabel');
-  let fade;
+  let wantOn = true, fade;
+  try { if (localStorage.getItem('bs-music') === 'off') wantOn = false; } catch (_) {}
+  function track(name){ try { window.goatcounter && window.goatcounter.count && window.goatcounter.count({path: name, title: name, event: true}); } catch (_) {} }
   function ramp(to, done){
     clearInterval(fade);
     fade = setInterval(() => {
-      const v = bgm.volume + (to > bgm.volume ? 0.05 : -0.05);
-      if ((to > bgm.volume && v >= to) || (to <= bgm.volume && v <= to)) { bgm.volume = to; clearInterval(fade); done && done(); }
+      const up = to > bgm.volume, v = bgm.volume + (up ? 0.04 : -0.06);
+      if ((up && v >= to) || (!up && v <= to)) { bgm.volume = to; clearInterval(fade); done && done(); }
       else bgm.volume = Math.max(0, Math.min(1, v));
     }, 60);
   }
-  function track(name){ try { window.goatcounter && window.goatcounter.count && window.goatcounter.count({path: name, title: name, event: true}); } catch (_) {} }
-  sb.addEventListener('click', async () => {
-    const turnOn = bgm.paused;
-    if (turnOn) {
-      bgm.volume = 0;
-      try { await bgm.play(); } catch (_) { return; }
-      ramp(0.9);
-      sb.classList.add('on'); sb.setAttribute('aria-pressed','true'); sb.setAttribute('aria-label','Turn music off'); sl.textContent = 'Music on';
-      track('music-on');
-    } else {
-      ramp(0, () => bgm.pause());
-      sb.classList.remove('on'); sb.setAttribute('aria-pressed','false'); sb.setAttribute('aria-label','Turn music on'); sl.textContent = 'Music off';
-      track('music-off');
-    }
+  function paint(){
+    sb.classList.toggle('on', wantOn);
+    sb.setAttribute('aria-pressed', String(wantOn));
+    sb.setAttribute('aria-label', wantOn ? 'Turn music off' : 'Turn music on');
+    sl.textContent = wantOn ? 'Music on' : 'Music off';
+  }
+  async function start(){
+    if (!wantOn || !bgm.paused) return true;
+    bgm.volume = 0;
+    try { await bgm.play(); ramp(0.9); return true; } catch (_) { return false; }
+  }
+  function arm(){
+    const go = (e) => {
+      if (e.target.closest && e.target.closest('#sound')) return; // the music button handles itself
+      ['pointerdown','keydown','touchstart'].forEach(t => document.removeEventListener(t, go, true));
+      start();
+    };
+    ['pointerdown','keydown','touchstart'].forEach(t => document.addEventListener(t, go, true));
+  }
+  sb.addEventListener('click', () => {
+    wantOn = !wantOn;
+    try { localStorage.setItem('bs-music', wantOn ? 'on' : 'off'); } catch (_) {}
+    paint();
+    if (wantOn) { start(); track('music-on'); }
+    else { ramp(0, () => bgm.pause()); track('music-off'); }
   });
+  paint();
+  if (wantOn) start().then(ok => { if (!ok) arm(); });
 
   const SIGNUP_ENDPOINT = "https://formsubmit.co/ajax/jjones.ma887@gmail.com";
   const form = document.getElementById('signup'), msg = document.getElementById('msg'), btn = form.querySelector('button');
