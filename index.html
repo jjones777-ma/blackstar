@@ -11,34 +11,53 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" as="image" href="wall.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
-  body{background:#fff;color:#000;font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;
-    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px 24px}
-  main{width:100%;max-width:420px;text-align:center}
-  h1{margin:0 auto 22px;width:100%}
-  h1 img{display:block;width:auto;max-width:100%;max-height:56vh;height:auto;margin:0 auto}
+  html,body{min-height:100%}
+  body{background:#1b1712;color:#f4efe6;font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+
+  /* Phone / narrow layout: poster on the wall up top, sign-up below */
+  .wall{position:relative;width:100%;max-width:640px;margin:0 auto;aspect-ratio:1000/1250;
+    background:url(wall-mobile.jpg) center/cover no-repeat}
+  .wall::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22%;
+    background:linear-gradient(to bottom,rgba(27,23,18,0),#1b1712)}
+  .card{position:relative;margin:-8px auto 0;padding:0 24px 40px;max-width:420px}
+
+  /* Wide layout: full bar wall, big poster, sign-up pinned beside it */
+  body.wide{overflow:hidden;height:100vh}
+  body.wide .wall{position:fixed;inset:0;max-width:none;margin:0;aspect-ratio:auto;height:100vh;
+    background:#1b1712 url(wall.jpg) no-repeat;background-size:auto 118vh;background-position:50% 57%}
+  body.wide .wall::after{display:none}
+  body.wide .card{position:fixed;top:50%;left:calc(50vw + 32vh + 48px);transform:translateY(-50%);
+    margin:0;width:330px;padding:28px;border-radius:14px;
+    background:rgba(16,13,10,.72);border:1px solid rgba(255,255,255,.12);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    box-shadow:0 20px 60px rgba(0,0,0,.45)}
+
+  .label{font-size:12px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:#cfc6b8;margin-bottom:16px}
   form{display:flex;flex-direction:column;gap:12px}
-  input{width:100%;background:#fff;border:1px solid #d6d6d6;color:#000;font:inherit;font-size:16px;
-    padding:15px 16px;border-radius:10px;outline:none;transition:border-color .2s}
-  input::placeholder{color:#9a9a9a}
-  input:focus{border-color:#000}
-  button{width:100%;background:#000;color:#fff;border:0;font:inherit;font-weight:600;font-size:15px;letter-spacing:.08em;
-    text-transform:uppercase;padding:15px;border-radius:10px;cursor:pointer;transition:opacity .15s}
-  button:hover{opacity:.85}
+  input{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:#f4efe6;
+    font:inherit;font-size:16px;padding:14px 16px;border-radius:10px;outline:none;transition:border-color .2s,box-shadow .2s}
+  input::placeholder{color:#a49b8e}
+  input:focus{border-color:rgba(255,255,255,.6);box-shadow:0 0 18px rgba(255,255,255,.12)}
+  button{width:100%;background:#f4efe6;color:#000;border:0;font:inherit;font-weight:600;font-size:15px;letter-spacing:.1em;
+    text-transform:uppercase;padding:14px;border-radius:10px;cursor:pointer;transition:opacity .15s,box-shadow .2s;
+    box-shadow:0 0 22px rgba(255,255,255,.18)}
+  button:hover{box-shadow:0 0 30px rgba(255,255,255,.32)}
   button:disabled{opacity:.5;cursor:default}
   .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-  .msg{min-height:20px;font-size:14px;color:#6b6b6b}
-  .msg.err{color:#c0392b}
+  .msg{min-height:20px;font-size:14px;color:#cfc6b8}
+  .msg.err{color:#ff9a8a}
 </style>
 </head>
 <body>
-<main>
-  <h1><img src="blackstar-poster.jpg" alt="Blackstar. Shine your light."></h1>
+<div class="wall" role="img" aria-label="The Blackstar poster, glued to a wall: a black star above the words Blackstar, Shine your light"></div>
+<section class="card">
+  <p class="label">Join the list</p>
   <form id="signup" novalidate>
     <input class="hp" type="text" name="_honey" tabindex="-1" autocomplete="off">
     <input type="text" name="name" placeholder="Name" autocomplete="name" aria-label="Name">
@@ -46,8 +65,15 @@
     <button type="submit">Join</button>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
   </form>
-</main>
+</section>
 <script>
+  // Wide layout only when the sign-up card fits on the wall beside the poster.
+  function layout(){
+    const room = innerWidth/2 - 0.32*innerHeight - 48;
+    document.body.classList.toggle('wide', room >= 340 && innerWidth/innerHeight <= 2.8);
+  }
+  addEventListener('resize', layout); layout();
+
   const SIGNUP_ENDPOINT = "https://formsubmit.co/ajax/jjones.ma887@gmail.com";
   const form = document.getElementById('signup'), msg = document.getElementById('msg'), btn = form.querySelector('button');
   form.addEventListener('submit', async (e) => {
